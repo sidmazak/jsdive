@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
+import HighlightClient from "@/components/HighlightClient";
+import { Suspense } from "react";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,11 +26,30 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="stylesheet" href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+        <Script id="prism-core" src="https://unpkg.com/prismjs@1.29.0/components/prism-core.min.js" strategy="beforeInteractive" />
+        <Script id="prism-autoloader" src="https://unpkg.com/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js" strategy="beforeInteractive" />
+      </head>
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <header className="sticky top-0 z-40 border-b border-black/10 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+            <a href="/" className="font-semibold">JS Dive</a>
+            <nav className="flex gap-4 text-sm">
+              <a href="/learn" className="hover:underline">Learn</a>
+              <a href="/learn/actions" className="hover:underline">Actions</a>
+              <a href="/learn/cache" className="hover:underline">Cache</a>
+              <a href="/learn/transitions" className="hover:underline">Transitions</a>
+            </nav>
+          </div>
+        </header>
+        <div className="mx-auto max-w-7xl px-6 py-4">
+          {children}
+        </div>
+        <Suspense fallback={null}>
+          <HighlightClient />
+        </Suspense>
       </body>
     </html>
   );

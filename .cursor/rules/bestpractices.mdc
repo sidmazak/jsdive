@@ -1,0 +1,245 @@
+---
+alwaysApply: true
+---
+## 🧱 1. Project Structure and Organization
+
+**✅ Recommended structure:**
+
+```
+src/
+  app/
+    layout.tsx
+    page.tsx
+    (marketing)/
+    (dashboard)/
+    api/
+  components/
+    ui/
+    layout/
+    forms/
+  lib/
+    utils.ts
+    auth.ts
+    db.ts
+  hooks/
+  styles/
+  types/
+  middleware.ts
+```
+
+**Best practices:**
+
+* Use **`src/app`** for all routes — avoid mixing `pages/` unless migrating legacy code.
+* Group features into **route groups** using `(groupName)` — improves modularity and reuse.
+* Keep reusable logic (API wrappers, DB clients, constants) in `/lib`.
+* Use `/components` for atomic, reusable, and self-contained UI parts.
+* Use **barrel files** (`index.ts`) in directories for cleaner imports.
+
+---
+
+## ⚙️ 2. Data Fetching and Server Actions
+
+**✅ Always prefer Server Components** for fetching data:
+
+```tsx
+// app/dashboard/page.tsx
+import { getUserData } from "@/lib/data";
+
+export default async function Dashboard() {
+  const user = await getUserData();
+  return <h1>Welcome {user.name}</h1>;
+}
+```
+
+**Server Action pattern (Next 16 standard):**
+
+```tsx
+"use server";
+
+import { revalidateTag } from "next/cache";
+
+export async function createPost(formData: FormData) {
+  const title = formData.get("title");
+  await db.post.create({ title });
+  revalidateTag("posts");
+}
+```
+
+**Best practices:**
+
+* Use `"use server"` **only where needed**, to avoid unnecessary server bundle increases.
+* Always **invalidate caches** with `revalidateTag()` or `revalidatePath()` after mutations.
+* Avoid using `fetch` in Client Components unless necessary — prefer RSC.
+
+---
+
+## ⚡ 3. Caching & Performance (New in Next 16)
+
+**✅ Explicit caching control:**
+
+```tsx
+"use cache";
+
+export async function getPosts() {
+  const res = await fetch("/api/posts", { next: { tags: ["posts"], revalidate: 3600 } });
+  return res.json();
+}
+```
+
+**Best practices:**
+
+* Use `"use cache"` at the top of a file that should always return cached values.
+* Group related data with **cache tags**.
+* Use `updateTag("tag")` for “read-your-writes” consistency.
+* Prefer **Static Rendering** for most routes; use **Dynamic Rendering** only when required.
+
+---
+
+## 💬 4. Client vs Server Components
+
+**Rules of thumb:**
+
+* **Server Components** → default for everything (data, layout, heavy logic).
+* **Client Components** → for interactivity (`useState`, `useEffect`, event handlers).
+
+**Example hybrid:**
+
+```tsx
+// Server
+export default async function Page() {
+  const posts = await getPosts();
+  return <PostList posts={posts} />;
+}
+
+// Client
+"use client";
+export function PostList({ posts }) {
+  return posts.map(p => <button onClick={() => likePost(p.id)}>{p.title}</button>);
+}
+```
+
+**Best practices:**
+
+* Mark minimal components with `"use client"`.
+* Lift non-interactive logic to parent (server).
+* Avoid nesting many client components — it kills streaming and caching.
+
+---
+
+## 🔐 5. Authentication and Middleware
+
+**NextAuth / Clerk / Custom Auth tips:**
+
+* Use **Middleware** or **`proxy.ts`** for route protection.
+* Fetch user sessions **server-side**, not client-side.
+* Cache-safe authentication — don’t statically render private pages.
+
+```tsx
+// middleware.ts
+import { auth } from "@clerk/nextjs/server";
+
+export default async function middleware(req) {
+  const { userId } = await auth();
+  if (!userId) return Response.redirect("/sign-in");
+}
+```
+
+---
+
+## 🎨 6. UI/UX & Routing
+
+**Best practices:**
+
+* Use `next/link` with `prefetch={true}` for faster transitions.
+* Leverage **nested layouts** for shared navigation or dashboards.
+* Use **loading.tsx**, **error.tsx**, **not-found.tsx** for smoother UX.
+* Use **View Transitions (React 19)** for page animations:
+
+  ```tsx
+  <a href="/profile" viewTransition>Go to profile</a>
+  ```
+
+---
+
+## 🧩 7. API Routes and Edge Functions
+
+**Prefer Route Handlers** over old `pages/api/*`:
+
+```tsx
+// app/api/posts/route.ts
+import { NextResponse } from "next/server";
+export async function GET() {
+  const posts = await db.post.findMany();
+  return NextResponse.json(posts);
+}
+```
+
+**Best practices:**
+
+* Always use `NextResponse` for better caching and headers.
+* For sensitive logic, set `export const dynamic = "force-dynamic"`.
+* Deploy API routes to **Edge** when latency matters (`export const runtime = "edge"`).
+
+---
+
+## 🧠 8. Developer Experience
+
+**Best practices:**
+
+* Use `eslint-config-next` + `typescript` + `prettier`.
+* Keep your imports sorted and use absolute imports with `baseUrl`.
+* Write all server actions and data functions as pure async functions (no side effects).
+* Use `React.Suspense` to stream slow data.
+* Always use Suspense wherever we can.
+
+---
+
+## 🪄 9. Turbopack, Build, and Deployment
+
+**Best practices:**
+
+* Don’t disable Turbopack unless required — it’s now stable.
+* Avoid large dependencies in server actions (increases cold start).
+* Configure `output: "standalone"` in `next.config.mjs` for Docker.
+
+Example:
+
+```js
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  experimental: { turbo: true },
+  images: { formats: ["image/avif", "image/webp"] },
+  reactStrictMode: true,
+  output: "standalone",
+};
+export default nextConfig;
+```
+
+---
+
+## 🧰 10. Testing, Logging, and Observability
+
+* Use **Playwright** or **Vitest** for E2E and unit tests.
+* Use `console.debug` instead of `console.log` in production.
+* Integrate **Vercel Analytics** or **OpenTelemetry** for performance metrics.
+* Use `NEXT_RUNTIME_ENV` safely — never expose private `.env` vars in client components.
+
+---
+
+## 🧩 11. TypeScript and Safety
+
+**Best practices:**
+
+* Always type your server actions and APIs:
+
+  ```ts
+  interface Post {
+    id: string;
+    title: string;
+  }
+  export async function getPost(id: string): Promise<Post> { ... }
+  ```
+* Use `zod` for input validation.
+* Centralize your types in `/types` and re-export them.
+
+---
